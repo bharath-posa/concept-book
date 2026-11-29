@@ -45,8 +45,6 @@ primitives:
     tier: 0
 first_radical_primitives:
 - stem
-- prefix
-- suffix
 concepts:
   # --- tier 1: individual morpheme bricks (instances of the three primitives) ---
   spect:
