@@ -10278,5 +10278,23 @@
     "has_navigator": true,
     "has_book": false,
     "default_level": "core"
+  },
+  {
+    "id": "robotics_vla",
+    "name": "Robotics with VLAs",
+    "description": "Robot arms from joints and control loops to learning from demonstrations, vision-language-action models (SmolVLA, π₀) and reinforcement learning, following the LeRobot workflow.",
+    "capstone": "deployment",
+    "nodes": 40,
+    "edges": 69,
+    "primitives": 4,
+    "concepts": 31,
+    "applications": 5,
+    "tags": [
+      "robotics",
+      "machine-learning"
+    ],
+    "has_navigator": true,
+    "has_book": false,
+    "default_level": "core"
   }
 ]
