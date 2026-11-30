@@ -1,0 +1,322 @@
+# Robotics with vision-language-action models (VLAs). The workflow follows Hugging Face's LeRobot project
+# (https://github.com/huggingface/lerobot, Apache-2.0) as the reference; definitions are our own words.
+domain: robotics_vla
+primitives:
+  joint:
+    defines: a part of a robot that turns (or slides), moved by a motor; its angle is one number the robot can read
+      and set
+    tier: 0
+  coordinate_frame:
+    defines: a reference point and axes for measuring positions, e.g. x and y in metres from the robot's base
+    tier: 0
+  sensor:
+    defines: 'what the robot measures: camera images, and its own joint angles read from the motors'
+    tier: 0
+  motor_command:
+    defines: 'the action: target joint angles sent to the motors many times a second'
+    tier: 0
+first_radical_primitives:
+- joint
+- coordinate_frame
+concepts:
+  forward_kinematics:
+    composed_of:
+    - joint
+    - coordinate_frame
+    defines: 'from joint angles to where the hand is: x = l₁cos θ₁ + l₂cos(θ₁+θ₂), y likewise with sin'
+    verifier: python
+    play: move two joint sliders and watch the hand's x, y
+    tier: 1
+  inverse_kinematics:
+    composed_of:
+    - forward_kinematics
+    defines: 'the reverse: the joint angles that put the hand at a chosen point; often two answers (elbow up or
+      down), none if out of reach'
+    verifier: python
+    play: tap a point and see the arm solve for the angles
+    tier: 2
+  control_loop:
+    composed_of:
+    - joint
+    - sensor
+    - motor_command
+    defines: measure, compare with the target, correct, many times a second; a PID controller mixes a push (P),
+      a fix for lasting error (I) and a brake (D)
+    verifier: python
+    play: tune P, I and D until a joint stops wobbling
+    tier: 1
+  calibration:
+    composed_of:
+    - joint
+    - sensor
+    defines: teaching the software each motor's real range and middle position, so the same number means the same
+      pose on every arm
+    verifier: python
+    play: move each joint through its full range once
+    tier: 1
+  observation:
+    composed_of:
+    - sensor
+    - joint
+    defines: 'everything the robot knows at one instant: camera images plus its joint angles (its state)'
+    verifier: python
+    play: list what one observation of an arm holds
+    tier: 1
+  teleoperation:
+    composed_of:
+    - control_loop
+    - calibration
+    defines: a person moves a leader arm and the follower arm copies it, so the robot performs the task while it
+      records
+    verifier: python
+    play: steer a follower by moving a leader
+    tier: 2
+  episode:
+    composed_of:
+    - observation
+    - motor_command
+    defines: 'one recorded attempt at a task: a sequence of (observation, action) pairs at a fixed rate, e.g. 30
+      per second'
+    verifier: python
+    play: count the frames in a 20-second episode
+    tier: 2
+  robot_dataset:
+    composed_of:
+    - episode
+    - teleoperation
+    defines: many episodes stored together; LeRobot keeps states and actions in tables and the camera views as video,
+      and shares datasets on the Hugging Face Hub
+    verifier: python
+    play: plan how many episodes and how much variety to record
+    tier: 3
+  policy:
+    composed_of:
+    - observation
+    - motor_command
+    defines: 'the robot''s brain as a function: observation in, action out'
+    verifier: python
+    play: say what a policy gets and what it returns
+    tier: 2
+  behaviour_cloning:
+    composed_of:
+    - policy
+    - robot_dataset
+    defines: training a policy to copy the actions people took in the recorded episodes (imitation learning)
+    verifier: python
+    play: draw a path and let the robot copy it
+    tier: 4
+  compounding_errors:
+    composed_of:
+    - behaviour_cloning
+    defines: small mistakes take the robot to places no demonstration visited, where it makes bigger ones; fixed
+      with recovery examples and more varied data
+    verifier: python
+    play: watch copies drift further and further from the path
+    tier: 5
+  action_chunking:
+    composed_of:
+    - policy
+    - control_loop
+    defines: 'predicting the next several actions at once and playing them out: smoother motion, and time for a
+      slow model to think'
+    verifier: python
+    play: change chunk size and thinking time and watch the robot stall or lag
+    tier: 3
+  act_policy:
+    composed_of:
+    - action_chunking
+    - behaviour_cloning
+    defines: 'ACT (Action Chunking with Transformers): a transformer that reads the cameras and joints and outputs
+      a chunk of actions; LeRobot''s recommended first policy'
+    verifier: python
+    play: match ACT's parts to what they do
+    tier: 5
+  diffusion_policy:
+    composed_of:
+    - behaviour_cloning
+    defines: a policy that starts from random noise and removes it step by step until a chunk of actions is left;
+      copes with several good ways of doing a task
+    verifier: python
+    play: see why averaging two good routes gives a bad one
+    tier: 5
+  vision_language_model:
+    composed_of:
+    - sensor
+    defines: a model trained on images and text that turns both into tokens it can reason over; it knows what a
+      'red cube' looks like
+    verifier: python
+    play: match images and instructions
+    tier: 1
+  language_instruction:
+    composed_of:
+    - vision_language_model
+    - episode
+    defines: the task written in words ("put the red cube in the box"), stored with each episode and given to the
+      model with the cameras
+    verifier: python
+    play: write good task descriptions
+    tier: 3
+  flow_matching:
+    composed_of:
+    - diffusion_policy
+    defines: learn a direction field that carries noise straight to good actions; follow it in a few steps to turn
+      noise into a smooth action chunk
+    verifier: python
+    play: watch noise turn into a path, and vary the steps
+    tier: 6
+  vla_model:
+    composed_of:
+    - vision_language_model
+    - language_instruction
+    - policy
+    - action_chunking
+    defines: 'a vision-language-action model: a vision-language model plus a part that outputs robot actions, so
+      one model follows instructions on many tasks'
+    verifier: python
+    play: trace an instruction and a picture through to motor commands
+    tier: 4
+  action_expert:
+    composed_of:
+    - vla_model
+    - flow_matching
+    defines: the smaller network inside a VLA that turns the vision-language model's understanding into a chunk
+      of continuous actions, often by flow matching
+    verifier: python
+    play: say which part sees and which part moves
+    tier: 7
+  smolvla:
+    composed_of:
+    - action_expert
+    defines: 'Hugging Face''s small open VLA (about 450 million parameters) built for LeRobot: runs on modest hardware
+      and is fine-tuned on your own episodes'
+    verifier: python
+    play: work out its memory needs
+    tier: 8
+  pi0:
+    composed_of:
+    - action_expert
+    defines: 'π₀ from Physical Intelligence, available in LeRobot: a 3-billion-parameter vision-language model with
+      a flow-matching action expert, trained on many robots, sending actions up to 50 times a second'
+    verifier: python
+    play: compare it with SmolVLA
+    tier: 8
+  fine_tuning:
+    composed_of:
+    - vla_model
+    - robot_dataset
+    defines: starting from a pretrained model and training it a little more on your own robot's episodes (about
+      50 is a common start)
+    verifier: python
+    play: decide how much data and training a new task needs
+    tier: 5
+  success_rate:
+    composed_of:
+    - policy
+    - episode
+    defines: 'the share of attempts that complete the task: the number that says whether a policy works'
+    verifier: python
+    play: work out a success rate and how sure you can be
+    tier: 3
+  simulation_benchmark:
+    composed_of:
+    - success_rate
+    - forward_kinematics
+    defines: testing policies on simulated robots and standard task sets (such as LIBERO), so results are fast,
+      safe and comparable
+    verifier: python
+    play: weigh simulation against the real robot
+    tier: 4
+  real_time_chunking:
+    composed_of:
+    - action_chunking
+    - vla_model
+    defines: planning the next chunk while the current one plays (and blending them), so a slow VLA never leaves
+      the robot standing still
+    verifier: python
+    play: turn on planning-while-moving and see the stalls vanish
+    tier: 5
+  deployment:
+    composed_of:
+    - fine_tuning
+    - real_time_chunking
+    - calibration
+    defines: 'running a trained policy on the real robot: the same calibration, cameras and rate as when recording,
+      with a person ready to stop it'
+    verifier: python
+    play: order the steps from recording to running
+    tier: 6
+  reward:
+    composed_of:
+    - episode
+    - success_rate
+    defines: a score for how well an attempt went; reinforcement learning makes high-scoring actions more likely
+    verifier: python
+    play: choose a reward and watch what the robot learns
+    tier: 4
+  reinforcement_learning:
+    composed_of:
+    - reward
+    - policy
+    defines: 'learning by trying: act, get a reward, and shift the policy towards what scored better; can end up
+      better than the demonstrations'
+    verifier: python
+    play: let an arm learn to reach by trial and error
+    tier: 5
+  reward_model:
+    composed_of:
+    - reward
+    - vision_language_model
+    defines: a model that scores attempts from camera images, because writing a reward by hand is hard and robots
+      find loopholes
+    verifier: python
+    play: spot a reward the robot can cheat
+    tier: 5
+  human_in_the_loop:
+    composed_of:
+    - reinforcement_learning
+    - teleoperation
+    defines: a person takes over when the robot is about to fail; the robot learns from those corrections as well
+      as its rewards (LeRobot's HIL-SERL)
+    verifier: python
+    play: decide when a person should step in
+    tier: 6
+  sim_to_real:
+    composed_of:
+    - reinforcement_learning
+    - simulation_benchmark
+    defines: carrying a policy trained in simulation to a real robot; varying the simulation (light, friction, weights)
+      helps it cope with the real world
+    verifier: python
+    play: list what differs between simulation and reality
+    tier: 6
+applications:
+  home_tidying:
+    needs:
+    - vla_model
+    - deployment
+    domain: household robots
+    defines: a robot that puts things away when told in plain words
+  warehouse_picking:
+    needs:
+    - act_policy
+    - success_rate
+    domain: logistics
+    defines: picking and packing items, judged by success rate and speed
+  lab_automation:
+    needs:
+    - fine_tuning
+    - deployment
+    domain: science labs
+    defines: an arm fine-tuned on a few dozen demonstrations of a lab routine
+  assistive_robots:
+    needs:
+    - human_in_the_loop
+    - language_instruction
+    domain: assistive care
+    defines: a helper arm that takes spoken requests and is safe to correct
+  learning_in_simulation:
+    needs:
+    - sim_to_real
+    - reinforcement_learning
+    domain: research
+    defines: training thousands of attempts in simulation before touching real hardware
