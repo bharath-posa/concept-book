@@ -10281,14 +10281,14 @@
   },
   {
     "id": "robotics_vla",
-    "name": "Robotics with VLAs",
-    "description": "Robot arms from joints and control loops to learning from demonstrations, vision-language-action models (SmolVLA, π₀) and reinforcement learning, following the LeRobot workflow.",
+    "name": "Robotics: from mechanics to VLAs",
+    "description": "Robot arms and mobile robots from configuration space, rigid-body motions, kinematics, dynamics, planning, control and grasping (following Lynch & Park, Modern Robotics, modernrobotics.org) to learning from demonstrations, vision-language-action models (SmolVLA, π₀) and reinforcement learning (following LeRobot).",
     "capstone": "deployment",
-    "nodes": 40,
-    "edges": 69,
-    "primitives": 4,
-    "concepts": 31,
-    "applications": 5,
+    "nodes": 104,
+    "edges": 176,
+    "primitives": 6,
+    "concepts": 90,
+    "applications": 8,
     "tags": [
       "robotics",
       "machine-learning"
