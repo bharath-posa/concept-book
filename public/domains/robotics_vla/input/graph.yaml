@@ -1,5 +1,7 @@
 # Robotics with vision-language-action models (VLAs). The workflow follows Hugging Face's LeRobot project
 # (https://github.com/huggingface/lerobot, Apache-2.0) as the reference; definitions are our own words.
+# Robot mechanics, planning and control follow Lynch & Park, "Modern Robotics" (Cambridge University Press, 2017;
+# http://modernrobotics.org); each such concept names its section in `source`. Definitions are our own words.
 domain: robotics_vla
 primitives:
   joint:
@@ -14,6 +16,12 @@ primitives:
     tier: 0
   motor_command:
     defines: 'the action: target joint angles sent to the motors many times a second'
+    tier: 0
+  rigid_body:
+    defines: 'a solid object that never bends: the distance between any two of its points stays fixed'
+    tier: 0
+  force:
+    defines: 'a push or pull on a body; a torque is a twisting push about an axis'
     tier: 0
 first_radical_primitives:
 - joint
@@ -289,6 +297,519 @@ concepts:
     verifier: python
     play: list what differs between simulation and reality
     tier: 6
+  degrees_of_freedom:
+    composed_of:
+    - joint
+    - rigid_body
+    defines: 'the number of numbers needed to say exactly where a robot is: a free rigid body in space has 6, in the plane 3'
+    source: Modern Robotics §2.1–2.2
+    verifier: python
+    play: 'count the numbers needed to place a coin, then a book in the air'
+    tier: 1
+  grubler_formula:
+    composed_of:
+    - degrees_of_freedom
+    defines: 'counting a mechanism''s freedom: body freedoms minus the freedoms its joints take away'
+    source: Modern Robotics §2.2.2
+    verifier: python
+    play: 'add and remove links and joints and watch the count change'
+    tier: 2
+  configuration_space:
+    composed_of:
+    - degrees_of_freedom
+    - coordinate_frame
+    defines: 'the space of every pose the robot can take, one point per configuration; its shape (a line, a circle, a torus) matters'
+    source: Modern Robotics §2.3
+    verifier: python
+    play: 'move a two-joint arm and trace its point on a torus'
+    tier: 2
+  configuration_constraints:
+    composed_of:
+    - configuration_space
+    defines: 'rules a robot''s pose or velocity must obey: closed loops fix poses (holonomic), rolling without slipping limits velocities (nonholonomic)'
+    source: Modern Robotics §2.4
+    verifier: python
+    play: 'roll a wheel and see which directions it cannot slide'
+    tier: 3
+  task_space_and_workspace:
+    composed_of:
+    - configuration_space
+    - forward_kinematics
+    defines: 'task space describes what the job needs (where the hand is); the workspace is every hand pose the robot can actually reach'
+    source: Modern Robotics §2.5
+    verifier: python
+    play: 'sweep an arm and shade its reachable area'
+    tier: 3
+  planar_rigid_motion:
+    composed_of:
+    - rigid_body
+    - coordinate_frame
+    defines: 'moving a body in the plane: a turn plus a slide, which can always be done as a single rotation about some point'
+    source: Modern Robotics §3.1
+    verifier: python
+    play: 'drag a triangle and find the point it rotated about'
+    tier: 1
+  rotation_matrix:
+    composed_of:
+    - planar_rigid_motion
+    defines: 'a 3×3 matrix whose columns are a frame''s axes written in another frame; it turns vectors and frames, and its inverse is its transpose'
+    source: Modern Robotics §3.2.1
+    verifier: python
+    play: 'turn a frame and read its axes as matrix columns'
+    tier: 2
+  angular_velocity:
+    composed_of:
+    - rotation_matrix
+    defines: 'how fast and about which axis a body spins: a vector ω along the axis, as long as the spin rate'
+    source: Modern Robotics §3.2.2
+    verifier: python
+    play: 'spin a body and watch the ω arrow'
+    tier: 3
+  exponential_coordinates_rotation:
+    composed_of:
+    - angular_velocity
+    defines: 'any rotation is a spin about one axis by one angle: axis times angle, ω̂θ, and the matrix exponential turns it into a rotation matrix'
+    source: Modern Robotics §3.2.3
+    verifier: python
+    play: 'pick an axis and angle and see the rotation'
+    tier: 4
+  homogeneous_transform:
+    composed_of:
+    - rotation_matrix
+    defines: 'a 4×4 matrix T = [R p; 0 1] holding a rotation and a position; multiplying them chains frames together'
+    source: Modern Robotics §3.3.1
+    verifier: python
+    play: 'chain two frames and read the combined transform'
+    tier: 3
+  twist:
+    composed_of:
+    - angular_velocity
+    - homogeneous_transform
+    defines: 'a body''s full velocity in one 6-vector: angular velocity plus linear velocity'
+    source: Modern Robotics §3.3.2
+    verifier: python
+    play: 'move a body and split its motion into spin and slide'
+    tier: 4
+  screw_motion:
+    composed_of:
+    - twist
+    - exponential_coordinates_rotation
+    defines: 'every rigid motion is a screw: turn about an axis while sliding along it; exponential coordinates S·θ describe it'
+    source: Modern Robotics §3.3.3
+    verifier: python
+    play: 'set a screw axis and pitch and watch a body corkscrew'
+    tier: 5
+  wrench:
+    composed_of:
+    - twist
+    - force
+    defines: 'a body''s total push in one 6-vector: moment plus force; power is wrench times twist'
+    source: Modern Robotics §3.4
+    verifier: python
+    play: 'push a body off-centre and see the force and moment'
+    tier: 5
+  product_of_exponentials:
+    composed_of:
+    - screw_motion
+    - forward_kinematics
+    defines: 'forward kinematics as a chain of screw motions: T(θ) = e^[S₁]θ₁ ⋯ e^[Sₙ]θₙ M, with M the home pose'
+    source: Modern Robotics §4.1
+    verifier: python
+    play: 'move joints one at a time from the home pose'
+    tier: 6
+  body_frame_kinematics:
+    composed_of:
+    - product_of_exponentials
+    defines: 'the same chain written with screw axes seen from the hand: T(θ) = M e^[B₁]θ₁ ⋯ e^[Bₙ]θₙ'
+    source: Modern Robotics §4.1.3
+    verifier: python
+    play: 'compare base-frame and hand-frame screw axes'
+    tier: 7
+  robot_description_format:
+    composed_of:
+    - homogeneous_transform
+    - joint
+    defines: 'URDF: a text file describing a robot''s links, joints, frames and masses that software can load'
+    source: Modern Robotics §4.2
+    verifier: python
+    play: 'read a tiny URDF and see the robot it builds'
+    tier: 4
+  space_jacobian:
+    composed_of:
+    - product_of_exponentials
+    - twist
+    defines: 'the matrix that turns joint speeds into the hand''s twist; its columns are the current screw axes in the base frame'
+    source: Modern Robotics §5.1.1
+    verifier: python
+    play: 'speed up one joint and watch the hand''s twist change'
+    tier: 7
+  body_jacobian:
+    composed_of:
+    - space_jacobian
+    - body_frame_kinematics
+    defines: 'the Jacobian with twists expressed in the hand frame; related to the space Jacobian by a change of frame'
+    source: Modern Robotics §5.1.2
+    verifier: python
+    play: 'compare hand-frame and base-frame velocities'
+    tier: 8
+  statics:
+    composed_of:
+    - space_jacobian
+    - wrench
+    defines: 'the joint torques needed to hold a wrench at the hand: τ = Jᵀ F'
+    source: Modern Robotics §5.2
+    verifier: python
+    play: 'press on the hand and read the joint torques'
+    tier: 8
+  kinematic_singularity:
+    composed_of:
+    - space_jacobian
+    defines: 'a pose where the Jacobian loses rank, so the hand cannot move in some direction however the joints turn'
+    source: Modern Robotics §5.3
+    verifier: python
+    play: 'stretch an arm straight and see which way it cannot go'
+    tier: 8
+  manipulability:
+    composed_of:
+    - kinematic_singularity
+    defines: 'an ellipsoid showing how easily the hand moves in each direction; it flattens near a singularity'
+    source: Modern Robotics §5.4
+    verifier: python
+    play: 'watch the ellipse squash as the arm straightens'
+    tier: 9
+  analytic_inverse_kinematics:
+    composed_of:
+    - inverse_kinematics
+    - product_of_exponentials
+    defines: 'closed-form joint angles for arms with special geometry, like a wrist whose three axes meet at a point'
+    source: Modern Robotics §6.1
+    verifier: python
+    play: 'split a six-joint arm into position and wrist orientation'
+    tier: 7
+  numerical_inverse_kinematics:
+    composed_of:
+    - inverse_kinematics
+    - body_jacobian
+    defines: 'Newton–Raphson: guess, compare with the target, correct using the Jacobian, repeat until close'
+    source: Modern Robotics §6.2
+    verifier: python
+    play: 'watch iterations walk the hand to a target'
+    tier: 9
+  closed_chain:
+    composed_of:
+    - grubler_formula
+    - forward_kinematics
+    defines: 'mechanisms with loops, like a Stewart platform: often inverse kinematics is easy and forward kinematics is hard'
+    source: Modern Robotics §7.1
+    verifier: python
+    play: 'change leg lengths of a platform and watch it move'
+    tier: 3
+  closed_chain_singularities:
+    composed_of:
+    - closed_chain
+    - kinematic_singularity
+    defines: 'loop mechanisms can gain or lose freedom at special poses, becoming wobbly or locked'
+    source: Modern Robotics §7.2–7.3
+    verifier: python
+    play: 'push a linkage into a pose where it wobbles'
+    tier: 9
+  lagrangian_dynamics:
+    composed_of:
+    - configuration_space
+    - force
+    defines: 'equations of motion from energy: kinetic minus potential energy gives τ = M(θ)θ̈ + c(θ, θ̇) + g(θ)'
+    source: Modern Robotics §8.1
+    verifier: python
+    play: 'swing a two-link arm and see torques for speed and gravity'
+    tier: 3
+  mass_matrix:
+    composed_of:
+    - lagrangian_dynamics
+    defines: 'M(θ): how much torque each joint needs to accelerate; it changes with the pose'
+    source: Modern Robotics §8.1.3
+    verifier: python
+    play: 'change the pose and see the arm feel heavier or lighter'
+    tier: 4
+  rigid_body_dynamics:
+    composed_of:
+    - twist
+    - wrench
+    defines: 'Newton and Euler for one body: wrench = inertia × acceleration plus spin effects'
+    source: Modern Robotics §8.2
+    verifier: python
+    play: 'spin a body and see the wrench it needs'
+    tier: 6
+  newton_euler_inverse_dynamics:
+    composed_of:
+    - rigid_body_dynamics
+    - product_of_exponentials
+    defines: 'a fast algorithm for joint torques: pass velocities out along the chain, then forces back in'
+    source: Modern Robotics §8.3
+    verifier: python
+    play: 'follow the forward and backward passes along an arm'
+    tier: 7
+  forward_dynamics:
+    composed_of:
+    - mass_matrix
+    - newton_euler_inverse_dynamics
+    defines: 'from torques to motion: solve M(θ)θ̈ = τ − c − g, then step forward in time to simulate'
+    source: Modern Robotics §8.5
+    verifier: python
+    play: 'apply torques and simulate the arm'
+    tier: 8
+  task_space_dynamics:
+    composed_of:
+    - mass_matrix
+    - space_jacobian
+    defines: 'the dynamics written for the hand: the inertia and forces it feels, through the Jacobian'
+    source: Modern Robotics §8.6
+    verifier: python
+    play: 'push the hand in different directions and feel the inertia'
+    tier: 8
+  constrained_dynamics:
+    composed_of:
+    - lagrangian_dynamics
+    - configuration_constraints
+    defines: 'dynamics when the robot must obey constraints, like pressing on a table; constraint forces appear'
+    source: Modern Robotics §8.7
+    verifier: python
+    play: 'slide a hand along a wall and see the wall''s push'
+    tier: 4
+  actuation_and_friction:
+    composed_of:
+    - motor_command
+    - mass_matrix
+    defines: 'real joints: motors with gears multiply torque and add apparent inertia, friction and flex'
+    source: Modern Robotics §8.9
+    verifier: python
+    play: 'change a gear ratio and see torque and speed trade'
+    tier: 5
+  time_scaling:
+    composed_of:
+    - configuration_space
+    defines: 'a trajectory is a path plus a time scaling s(t) saying how fast to move along it; smooth scalings avoid jerks'
+    source: Modern Robotics §9.1–9.2
+    verifier: python
+    play: 'pick cubic or quintic timing and compare the speed curves'
+    tier: 3
+  via_point_trajectories:
+    composed_of:
+    - time_scaling
+    defines: 'smooth polynomial pieces through a list of waypoints, matching position and velocity at each'
+    source: Modern Robotics §9.3
+    verifier: python
+    play: 'drag waypoints and watch the curve pass through them'
+    tier: 4
+  time_optimal_time_scaling:
+    composed_of:
+    - time_scaling
+    - forward_dynamics
+    defines: 'the fastest way to follow a path without breaking torque limits, found in the (s, ṡ) phase plane'
+    source: Modern Robotics §9.4
+    verifier: python
+    play: 'push the speed limit and see where torque runs out'
+    tier: 9
+  motion_planning:
+    composed_of:
+    - configuration_space
+    defines: 'finding a collision-free motion from start to goal; planners differ in speed, completeness and optimality'
+    source: Modern Robotics §10.1
+    verifier: python
+    play: 'set a start and goal among obstacles'
+    tier: 3
+  configuration_space_obstacles:
+    composed_of:
+    - motion_planning
+    - task_space_and_workspace
+    defines: 'obstacles redrawn in configuration space, so the robot becomes a point to steer around them'
+    source: Modern Robotics §10.2.1
+    verifier: python
+    play: 'see a wall become a blob in joint space'
+    tier: 4
+  graph_search:
+    composed_of:
+    - motion_planning
+    defines: 'A* search: explore the cheapest-looking nodes first, cost so far plus an optimistic guess to go'
+    source: Modern Robotics §10.2.4
+    verifier: python
+    play: 'watch A* fan out across a grid'
+    tier: 4
+  grid_planning:
+    composed_of:
+    - graph_search
+    - configuration_space_obstacles
+    defines: 'cover the space with cells and search the free ones; simple but grows fast with dimension'
+    source: Modern Robotics §10.4
+    verifier: python
+    play: 'change the cell size and see the path change'
+    tier: 5
+  sampling_planning:
+    composed_of:
+    - graph_search
+    - configuration_space_obstacles
+    defines: 'RRT and PRM: sample random configurations and connect them, scaling to many joints'
+    source: Modern Robotics §10.5
+    verifier: python
+    play: 'grow an RRT towards a goal'
+    tier: 5
+  potential_fields:
+    composed_of:
+    - configuration_space_obstacles
+    defines: 'goals attract and obstacles repel; follow the downhill force, beware of local minima'
+    source: Modern Robotics §10.6
+    verifier: python
+    play: 'drop a ball in a potential field and watch it roll'
+    tier: 5
+  trajectory_optimization:
+    composed_of:
+    - time_scaling
+    - motion_planning
+    defines: 'improve a rough path by minimising a cost like time or effort, then smooth it'
+    source: Modern Robotics §10.7–10.8
+    verifier: python
+    play: 'smooth a jagged path and watch its length drop'
+    tier: 4
+  error_dynamics:
+    composed_of:
+    - control_loop
+    defines: 'how the tracking error evolves; a well-tuned loop makes it a damped spring, set by its natural frequency and damping ratio'
+    source: Modern Robotics §11.2
+    verifier: python
+    play: 'change damping and compare overshoot and settling'
+    tier: 2
+  velocity_control:
+    composed_of:
+    - error_dynamics
+    - space_jacobian
+    defines: 'commanding joint or hand velocities: feedforward along the plan plus feedback on the error'
+    source: Modern Robotics §11.3
+    verifier: python
+    play: 'add feedforward and watch the lag disappear'
+    tier: 8
+  computed_torque_control:
+    composed_of:
+    - error_dynamics
+    - newton_euler_inverse_dynamics
+    defines: 'use the dynamics model to cancel the arm''s own physics, then add PID on the error'
+    source: Modern Robotics §11.4
+    verifier: python
+    play: 'turn the model on and off and compare tracking'
+    tier: 8
+  force_control:
+    composed_of:
+    - statics
+    - control_loop
+    defines: 'controlling how hard the hand pushes instead of where it is, using τ = Jᵀ F'
+    source: Modern Robotics §11.5
+    verifier: python
+    play: 'press the hand on a surface with a set force'
+    tier: 9
+  hybrid_motion_force_control:
+    composed_of:
+    - force_control
+    - velocity_control
+    defines: 'control motion in free directions and force in constrained ones, like wiping a table'
+    source: Modern Robotics §11.6
+    verifier: python
+    play: 'wipe a surface: move along it, press into it'
+    tier: 10
+  impedance_control:
+    composed_of:
+    - force_control
+    - error_dynamics
+    defines: 'make the hand behave like a chosen spring-damper-mass, stiff or soft'
+    source: Modern Robotics §11.7
+    verifier: python
+    play: 'set stiffness low and push the hand away'
+    tier: 10
+  contact_kinematics:
+    composed_of:
+    - twist
+    - rigid_body
+    defines: 'how bodies in contact can move: roll, slide or break away, and what the contact rules out'
+    source: Modern Robotics §12.1
+    verifier: python
+    play: 'roll and slide a block on a table'
+    tier: 5
+  form_closure:
+    composed_of:
+    - contact_kinematics
+    defines: 'a grasp so tight that the contacts alone prevent any motion, no friction needed'
+    source: Modern Robotics §12.1.7
+    verifier: python
+    play: 'add fingertips until the part cannot move'
+    tier: 6
+  friction_cone:
+    composed_of:
+    - wrench
+    - contact_kinematics
+    defines: 'friction lets a contact push only within a cone around the normal; its width is set by the friction coefficient'
+    source: Modern Robotics §12.2.1
+    verifier: python
+    play: 'tilt a push and see when it slips'
+    tier: 6
+  force_closure:
+    composed_of:
+    - friction_cone
+    - form_closure
+    defines: 'a grasp that can resist any outside wrench using friction at the contacts'
+    source: Modern Robotics §12.2.3
+    verifier: python
+    play: 'place two fingers and test pushes from every side'
+    tier: 7
+  manipulation_planning:
+    composed_of:
+    - force_closure
+    defines: 'using contact to move things: carrying, pushing, toppling and pivoting objects'
+    source: Modern Robotics §12.3
+    verifier: python
+    play: 'push a box so it slides without spinning'
+    tier: 8
+  omnidirectional_mobile_robot:
+    composed_of:
+    - twist
+    - configuration_space
+    defines: 'a base with special wheels that can drive in any direction and turn at once'
+    source: Modern Robotics §13.2
+    verifier: python
+    play: 'drive an omni base sideways'
+    tier: 5
+  nonholonomic_mobile_robot:
+    composed_of:
+    - configuration_constraints
+    - configuration_space
+    defines: 'cars and differential drives cannot slide sideways; they can still reach any pose, by manoeuvring'
+    source: Modern Robotics §13.3
+    verifier: python
+    play: 'parallel-park a car-like robot'
+    tier: 4
+  mobile_robot_control:
+    composed_of:
+    - nonholonomic_mobile_robot
+    - motion_planning
+    defines: 'planning and feedback for wheeled robots that respect their no-sideways rule'
+    source: Modern Robotics §13.3.3–13.3.4
+    verifier: python
+    play: 'steer a robot along a path with feedback'
+    tier: 5
+  odometry:
+    composed_of:
+    - nonholonomic_mobile_robot
+    - sensor
+    defines: 'estimating where the base is by adding up wheel turns; small errors build up over time'
+    source: Modern Robotics §13.4
+    verifier: python
+    play: 'drive in a square and watch the estimate drift'
+    tier: 5
+  mobile_manipulation:
+    composed_of:
+    - body_jacobian
+    - omnidirectional_mobile_robot
+    defines: 'an arm on a moving base, controlled as one robot with a combined Jacobian'
+    source: Modern Robotics §13.5
+    verifier: python
+    play: 'reach for a cup by moving base and arm together'
+    tier: 9
 applications:
   home_tidying:
     needs:
@@ -320,3 +841,22 @@ applications:
     - reinforcement_learning
     domain: research
     defines: training thousands of attempts in simulation before touching real hardware
+  industrial_assembly:
+    needs:
+    - hybrid_motion_force_control
+    - impedance_control
+    domain: manufacturing
+    defines: inserting and fastening parts, which needs controlled contact force as well as motion
+  autonomous_navigation:
+    needs:
+    - sampling_planning
+    - mobile_robot_control
+    - odometry
+    domain: mobile robots
+    defines: a wheeled robot that plans and follows its own route through a building
+  robot_grasping:
+    needs:
+    - force_closure
+    - numerical_inverse_kinematics
+    domain: manipulation
+    defines: choosing finger contacts and arm poses that hold an object securely
