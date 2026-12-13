@@ -90,10 +90,10 @@
     "name": "Geometry",
     "description": "From points and lines to theorems of Euclidean space.",
     "capstone": null,
-    "nodes": 29,
-    "edges": 37,
+    "nodes": 31,
+    "edges": 40,
     "primitives": 5,
-    "concepts": 19,
+    "concepts": 21,
     "applications": 5,
     "tags": [
       "math"

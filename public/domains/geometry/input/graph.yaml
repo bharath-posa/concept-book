@@ -197,6 +197,25 @@ concepts:
     play: build similar right triangles at different scales; verify sin/cos/tan of the shared angle is
       the same in each
     tier: 8
+  trigonometric_identities:
+    composed_of:
+    - trigonometric_ratios
+    - pythagorean_theorem
+    defines: equations between sin, cos and tan true for every angle — sin²θ + cos²θ = 1 (the Pythagorean theorem
+      on a hypotenuse-1 triangle), tan θ = sin θ / cos θ, and the co-function pair sin(90° − θ) = cos θ
+    verifier: sympy
+    lab: sympy.simplify
+    play: pick several angles; check sin²θ + cos²θ = 1 numerically, then let trigsimp prove it for a symbol θ
+    tier: 9
+  double_angle_formulas:
+    composed_of:
+    - trigonometric_identities
+    defines: sin and cos of a sum, sin(A + B) = sin A cos B + cos A sin B and cos(A + B) = cos A cos B − sin A sin B;
+      setting A = B gives the double-angle formulas sin 2θ = 2 sin θ cos θ and cos 2θ = cos²θ − sin²θ = 1 − 2 sin²θ
+    verifier: sympy
+    lab: sympy.simplify
+    play: expand sin(2θ) with expand_trig and compare with 2 sin θ cos θ; check sin 60° = 2 sin 30° cos 30°
+    tier: 10
 applications:
   navigation_surveying:
     needs:
