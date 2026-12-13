@@ -105,6 +105,17 @@ concepts:
     lab: sympy.geometry
     play: vary the radius; compute circumference and area; check the ratio C/d is always π
     tier: 3
+  radian_measure:
+    composed_of:
+    - angle_measure
+    - circle
+    defines: measuring an angle by the arc it cuts off — θ in radians = arc length ÷ radius; a full turn is 2π rad = 360°,
+      so 180° = π rad; makes arc length s = rθ and sector area ½r²θ, and is the unit sin and cos use in calculus
+    verifier: sympy
+    lab: sympy
+    play: convert 30°, 45°, 90° with sympy.rad and back with sympy.deg; check s = rθ against the fraction-of-circumference
+      method
+    tier: 4
   triangle_congruence_criteria:
     composed_of:
     - triangle
