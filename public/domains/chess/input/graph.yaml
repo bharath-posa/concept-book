@@ -1,0 +1,263 @@
+# Chess — concept-book graph (core level).
+# Written for someone who has never played: four starting ideas, then how each piece moves,
+# the rules that end a game, the special moves, and the first tactics and endgames every player learns.
+#
+#   first radical  — SPACE: the board's squares and their names (files a–h, ranks 1–8)
+#   second radical — PLAY:  a move per turn, captures, and the king that must never be taken
+# Every later idea is a pattern of moves on squares aimed, in the end, at the king.
+domain: chess
+primitives:
+  square:
+    symbol: e4
+    defines: one of the 64 squares of the 8×8 board, named by its file (column a–h) and rank (row 1–8);
+      the board sits with a light square in each player's bottom-right corner
+    tier: 0
+  move:
+    symbol: →
+    defines: one player moves one of their own pieces to another square; White moves first and the players
+      take turns, and a move may not be skipped
+    tier: 0
+  capture:
+    symbol: ×
+    defines: moving onto a square held by an enemy piece removes that piece from the game; you can never
+      land on your own piece
+    tier: 0
+  king:
+    symbol: ♔
+    defines: the one piece each side must protect; the king itself is never captured — the game ends just
+      before that could happen
+    tier: 0
+first_radical_primitives:
+- square
+concepts:
+  rook_moves:
+    composed_of:
+    - square
+    - move
+    - capture
+    defines: the rook moves any number of squares along its rank or file, stopping at the first piece in
+      its way (capturing it if it is an enemy)
+    play: put a rook on d4 and count its squares on an empty board — always 14
+    tier: 1
+  bishop_moves:
+    composed_of:
+    - square
+    - move
+    - capture
+    defines: the bishop moves any number of squares diagonally, so it stays on squares of one colour for
+      the whole game
+    play: put a bishop on a light square and try to reach a dark one — you never can
+    tier: 1
+  knight_moves:
+    composed_of:
+    - square
+    - move
+    - capture
+    defines: the knight jumps in an L — two squares one way and one square to the side — over any pieces in
+      between, always landing on the other colour
+    play: from b1, find all the squares a knight can reach (a3, c3, d2)
+    tier: 1
+  queen_moves:
+    composed_of:
+    - rook_moves
+    - bishop_moves
+    defines: the queen moves like a rook and a bishop together — any distance along a rank, file or
+      diagonal — making her the strongest piece
+    tier: 2
+  king_moves:
+    composed_of:
+    - king
+    - move
+    - capture
+    defines: the king steps one square in any direction, and may never move onto a square an enemy piece
+      attacks
+    tier: 1
+  pawn_moves:
+    composed_of:
+    - square
+    - move
+    - capture
+    defines: a pawn walks straight forward one square (two from its starting square) but captures one
+      square diagonally forward; it never moves backwards
+    tier: 1
+  algebraic_notation:
+    composed_of:
+    - square
+    - move
+    - capture
+    defines: 'writing moves down: a piece letter (K, Q, R, B, N; none for pawns) and the square it moves
+      to, with x for a capture, + for check and # for checkmate (Nf3, exd5, Qh5+)'
+    tier: 1
+  piece_values:
+    composed_of:
+    - capture
+    - queen_moves
+    - knight_moves
+    - pawn_moves
+    defines: 'a rough exchange rate for pieces: pawn 1, knight 3, bishop 3, rook 5, queen 9 — the king is
+      priceless'
+    tier: 3
+  attack_and_defence:
+    composed_of:
+    - capture
+    - piece_values
+    defines: a piece is attacked if an enemy could capture it next move and defended if a friendly piece
+      could capture back; an undefended attacked piece is "hanging", and counting attackers against
+      defenders tells whether a capture wins material
+    tier: 4
+  check:
+    composed_of:
+    - king
+    - capture
+    - move
+    defines: a king that is attacked is in check; the side in check must get out of it at once — by moving
+      the king, capturing the attacker, or blocking the line
+    tier: 1
+  checkmate:
+    composed_of:
+    - check
+    - king_moves
+    defines: check with no way out — the king can't move to a safe square and the check can't be blocked or
+      captured; checkmate ends the game and wins it
+    tier: 2
+  stalemate:
+    composed_of:
+    - king_moves
+    - move
+    - check
+    defines: the side to move is not in check but has no legal move at all; the game is a draw
+    tier: 2
+  draw_rules:
+    composed_of:
+    - stalemate
+    - piece_values
+    defines: 'the other ways a game ends level: agreement, the same position three times, fifty moves each
+      with no capture or pawn move, and too little material left to checkmate'
+    tier: 4
+  castling:
+    composed_of:
+    - king_moves
+    - rook_moves
+    - check
+    defines: once a game, the king moves two squares towards a rook and that rook jumps to the square the
+      king crossed; allowed only if neither has moved, the squares between are empty, and the king is not
+      in, through or into check
+    tier: 2
+  en_passant:
+    composed_of:
+    - pawn_moves
+    - capture
+    defines: when a pawn steps two squares and lands beside an enemy pawn, that pawn may capture it as if
+      it had moved one — but only on the very next move
+    tier: 2
+  promotion:
+    composed_of:
+    - pawn_moves
+    - queen_moves
+    defines: a pawn that reaches the far rank must become a queen, rook, bishop or knight of the same colour
+      (almost always a queen)
+    tier: 3
+  opening_principles:
+    composed_of:
+    - pawn_moves
+    - knight_moves
+    - bishop_moves
+    - castling
+    defines: 'the first moves have three jobs: put pawns and pieces on the centre squares, bring the knights
+      and bishops out, and castle the king to safety — without moving one piece many times'
+    tier: 3
+  fork:
+    composed_of:
+    - attack_and_defence
+    - knight_moves
+    defines: one piece attacks two (or more) enemy pieces at once, so the opponent can save only one; knights
+      are famous for it
+    tier: 5
+  pin:
+    composed_of:
+    - attack_and_defence
+    - bishop_moves
+    - rook_moves
+    defines: a piece can't move without exposing a more valuable piece behind it on the same line; if that
+      piece is the king the pinned piece may not legally move at all
+    tier: 5
+  skewer:
+    composed_of:
+    - pin
+    defines: the reverse of a pin — a valuable piece in front is attacked, and when it moves away the piece
+      behind it on the same line is captured
+    tier: 6
+  discovered_attack:
+    composed_of:
+    - attack_and_defence
+    - queen_moves
+    defines: moving one piece out of the way uncovers an attack by another piece behind it, so two threats
+      appear with one move (a discovered check when the uncovered attack is on the king)
+    tier: 5
+  back_rank_mate:
+    composed_of:
+    - checkmate
+    - rook_moves
+    - castling
+    defines: a rook or queen checkmates a castled king along the back rank because its own pawns block every
+      escape square; a "luft" pawn move prevents it
+    tier: 3
+  ladder_mate:
+    composed_of:
+    - checkmate
+    - rook_moves
+    defines: two rooks (or a rook and queen) take turns checking along ranks or files, pushing the king to the
+      edge of the board and mating it there
+    tier: 3
+  queen_mate:
+    composed_of:
+    - checkmate
+    - queen_moves
+    - stalemate
+    defines: king and queen against a lone king — the queen boxes the king towards an edge, a knight's move
+      away, careful never to leave it stalemated, and the king comes up to help deliver mate
+    tier: 3
+  opposition:
+    composed_of:
+    - king_moves
+    - promotion
+    defines: in king-and-pawn endgames, kings facing each other with one square between them; the side NOT
+      to move has the opposition and can usually force its king forward to escort a pawn to promotion
+    tier: 4
+applications:
+  playing_a_full_game:
+    needs:
+    - opening_principles
+    - checkmate
+    - draw_rules
+    domain: playing a whole game
+    defines: a game is an opening (develop and castle), a middlegame (tactics) and an endgame (mate or
+      promote), played to checkmate or a draw
+  solving_puzzles:
+    needs:
+    - fork
+    - pin
+    - skewer
+    - discovered_attack
+    domain: chess puzzles
+    defines: puzzles train the eye to spot the forks, pins, skewers and discoveries that decide real games
+  winning_endgames:
+    needs:
+    - queen_mate
+    - ladder_mate
+    - opposition
+    domain: endgame technique
+    defines: turning an extra queen, rook or pawn into a win, without stalemating, is the skill that finishes
+      games
+  reading_chess_books:
+    needs:
+    - algebraic_notation
+    domain: books, puzzles and online analysis
+    defines: every book, puzzle site and game record writes moves in algebraic notation
+  thinking_ahead:
+    needs:
+    - attack_and_defence
+    - piece_values
+    domain: planning and calculation
+    defines: '"if I go there, what can they do?" — counting attackers and defenders and comparing piece values
+      is calculation in miniature'
