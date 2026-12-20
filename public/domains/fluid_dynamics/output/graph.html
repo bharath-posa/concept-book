@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Concept Graph — graph</title>
+<script src="https://unpkg.com/vis-network@9.1.9/standalone/umd/vis-network.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,sans-serif;background:#f0f2f5;overflow:hidden;height:100vh}
+.app{
+  display:grid;
+  grid-template-columns:230px 1fr 210px;
+  grid-template-rows:60vh 40vh;
+  height:100vh;
+  gap:0;
+}
+/* ── Left sidebar: learning path ── */
+#path-sidebar{
+  grid-column:1;grid-row:1/3;
+  background:#f5f6f8;color:#2a2a2a;
+  display:flex;flex-direction:column;
+  overflow:hidden;
+  border-right:1px solid #dde0e6;
+}
+#path-header{
+  padding:14px 14px 10px;
+  border-bottom:1px solid #dde0e6;
+  flex-shrink:0;
+}
+#path-header h1{font-size:13px;letter-spacing:.05em;text-transform:uppercase;color:#888;margin-bottom:2px;font-weight:700}
+#path-header .domain-name{font-size:11px;color:#555;margin-top:4px}
+#path-steps{flex:1;overflow-y:auto;padding:8px 0}
+#path-steps .hint{color:#aaa;font-size:12px;text-align:center;padding:24px 12px;line-height:1.5}
+.step-item{
+  display:flex;align-items:flex-start;gap:8px;
+  padding:7px 12px;cursor:pointer;
+  border-left:3px solid transparent;
+  transition:background .15s;
+}
+.step-item:hover{background:#ebebf0}
+.step-item.active{background:#e8eef8;border-left-color:#4a90d9}
+.step-item.target{background:#eaf5ea;border-left-color:#4caf50}
+.step-num{min-width:20px;font-size:10px;font-weight:700;color:#bbb;padding-top:2px;flex-shrink:0}
+.step-item.target .step-num{color:#4caf50}
+.step-label{font-size:12px;font-weight:600;color:#333;line-height:1.4}
+.step-def{font-size:10px;color:#888;margin-top:2px;line-height:1.4}
+.step-kind{display:inline-block;padding:0 5px;border-radius:8px;font-size:9px;font-weight:700;margin-left:4px}
+#path-count{font-size:10px;color:#aaa;margin-top:3px}
+/* ── Graph panel ── */
+#graph-panel{
+  grid-column:2;grid-row:1;
+  position:relative;background:#fff;
+  border-bottom:2px solid #dde;
+}
+#graph-container{width:100%;height:100%}
+.graph-recenter-btn{
+  position:absolute;right:16px;bottom:16px;z-index:50;
+  padding:6px 14px;border-radius:6px;
+  border:1px solid #1e3a5f;background:#1e3a5f;color:#fff;
+  font-size:12px;font-weight:600;font-family:system-ui,sans-serif;
+  box-shadow:0 1px 4px rgba(0,0,0,.25);cursor:pointer;
+}
+.graph-recenter-btn:hover{background:#28496f;border-color:#28496f}
+/* ── Explanation panel ── */
+#explain-panel{
+  grid-column:2;grid-row:2;
+  background:#fff;overflow-y:auto;
+  padding:16px 20px;
+}
+#explain-panel .empty{color:#aaa;font-size:13px;padding:20px 0;text-align:center}
+#explain-panel .node-title{
+  display:flex;align-items:center;gap:8px;margin-bottom:10px;
+}
+#explain-panel .node-title h2{font-size:16px;color:#1e3a5f}
+.badge{
+  display:inline-block;padding:2px 8px;border-radius:10px;
+  font-size:11px;font-weight:700;
+}
+.badge.primitive{background:#e8f5e9;color:#2e7d32}
+.badge.concept{background:#e3f2fd;color:#1565c0}
+.badge.application{background:#fff3e0;color:#ef6c00}
+.tier-tag{font-size:11px;color:#999;margin-left:auto}
+#explain-panel .defines{
+  font-size:14px;color:#333;line-height:1.6;margin-bottom:12px;
+  padding:10px 12px;background:#f8f9fb;border-radius:6px;
+  border-left:3px solid #90b4e8;
+}
+#explain-panel .section-label{
+  font-size:10px;font-weight:700;text-transform:uppercase;
+  letter-spacing:.08em;color:#999;margin-bottom:6px;
+}
+#explain-panel .prereq-list{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.prereq-chip{
+  padding:3px 9px;border-radius:12px;font-size:11px;
+  background:#e3f2fd;color:#1565c0;cursor:pointer;
+  border:1px solid #90caf9;transition:background .12s;
+}
+.prereq-chip:hover{background:#bbdefb}
+#explain-panel .meta-row{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:10px}
+.meta-item{font-size:12px;color:#555}
+.meta-item b{color:#1e3a5f}
+#explain-panel .play-hint{
+  font-size:12px;color:#5a5a5a;line-height:1.6;
+  padding:8px 12px;background:#fffde7;border-radius:6px;
+  border-left:3px solid #ffd54f;margin-bottom:8px;
+}
+/* ── Notes sidebar ── */
+#notes-sidebar{
+  grid-column:3;grid-row:1/3;
+  background:#fafaf8;
+  border-left:2px solid #e8e8e0;
+  display:flex;flex-direction:column;
+  overflow:hidden;
+}
+#notes-header{
+  padding:10px 12px 8px;
+  border-bottom:1px solid #e0e0d8;
+  flex-shrink:0;
+}
+#notes-header-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:2px}
+#notes-header h2{font-size:12px;font-weight:700;color:#555;text-transform:uppercase;letter-spacing:.06em;margin:0}
+#notes-node-label{font-size:11px;color:#999;margin-top:2px}
+.nb-btn{font-size:10px;padding:2px 7px;border-radius:3px;
+  border:1px solid #ddd;background:#f0f0ea;cursor:pointer;color:#777;
+  font-family:system-ui,sans-serif}
+.nb-btn:hover{background:#e0e0d8;color:#444}
+#notes-textarea{
+  flex:0 0 auto;height:100px;border:none;resize:none;
+  padding:12px;font-size:12px;line-height:1.6;
+  font-family:inherit;background:#fafaf8;color:#333;
+  outline:none;
+}
+#notes-with-entries{
+  border-top:1px solid #e8e8e0;flex:1;min-height:0;overflow-y:auto;
+}
+.note-entry{
+  padding:6px 12px;cursor:pointer;
+  border-bottom:1px solid #f0f0e8;
+  font-size:11px;
+}
+.note-entry:hover{background:#f0efe8}
+.note-entry .note-node{font-weight:600;color:#555;display:flex;justify-content:space-between;align-items:center}
+.note-entry .note-ts{font-weight:400;color:#bbb;font-size:10px}
+.note-entry .note-preview{color:#999;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* ── kind badge colours in sidebar ── */
+.primitive-k{background:#e8f5e9;color:#2e7d32}
+.concept-k{background:#e3f2fd;color:#1565c0}
+.application-k{background:#fff3e0;color:#ef6c00}
+/* ── concept detail panel ── */
+#concept-detail{margin-top:14px;border-top:1px solid #e8e8e0;padding-top:10px;}
+#concept-iframe{width:100%;height:500px;border:1px solid #e0e0d8;border-radius:4px;margin-top:6px;display:block;}
+.concept-not-found{color:#e57373;font-size:12px;padding:6px 0;font-style:italic;}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- LEFT: learning path sidebar -->
+<aside id="path-sidebar">
+  <div id="path-header">
+    <h1>Learning Path</h1>
+    <div class="domain-name">graph</div>
+    <div id="path-count"></div>
+  </div>
+  <div id="path-steps">
+    <div class="hint">Click any node in the graph<br>to see its learning path</div>
+  </div>
+</aside>
+
+<!-- CENTRE TOP: concept graph -->
+<div id="graph-panel">
+  <div id="graph-container"></div>
+  <button class="graph-recenter-btn" onclick="reCenterGraph()" title="Re-fit the graph to the viewport">Re-Center</button>
+</div>
+
+<!-- CENTRE BOTTOM: explanation panel -->
+<div id="explain-panel">
+  <div class="empty">Select a node to see its definition, prerequisites, and learning context.</div>
+</div>
+
+<!-- RIGHT: notes sidebar -->
+<aside id="notes-sidebar">
+  <div id="notes-header">
+    <div id="notes-header-top">
+      <h2>Notes</h2>
+      <div>
+        <button class="nb-btn" id="nb-clear-btn" onclick="clearNote()">Clear</button>
+        <button class="nb-btn" onclick="exportNotes()">Export</button>
+      </div>
+    </div>
+    <div id="notes-node-label">no node selected</div>
+  </div>
+  <textarea id="notes-textarea" placeholder="Type notes here&#10;(auto-saved per node)"></textarea>
+  <div id="notes-with-entries"></div>
+</aside>
+
+</div><!-- .app -->
+
+<script>
+const RAW = {"nodes": [{"id": "fluid", "label": "fluid", "kind": "primitive", "tier": 0, "defines": "a substance that deforms continuously under any shear stress, however small; treated as a continuum, so properties like density and velocity have a value at every point", "prereqs": [], "verifier": "", "lab": "", "play": "", "color": {"background": "#fffde7", "border": "#795548"}, "font": {"size": 13}}, {"id": "density", "label": "density", "kind": "primitive", "tier": 0, "defines": "mass per unit volume (kg/m³); water is about 1000 kg/m³ and air at sea level about 1.2 kg/m³", "prereqs": [], "verifier": "", "lab": "", "play": "", "color": {"background": "#fffde7", "border": "#795548"}, "font": {"size": 13}}, {"id": "pressure", "label": "pressure", "kind": "primitive", "tier": 0, "defines": "normal force per unit area that a fluid exerts on any surface (Pa = N/m²); at a point it acts equally in all directions", "prereqs": [], "verifier": "", "lab": "", "play": "", "color": {"background": "#fffde7", "border": "#795548"}, "font": {"size": 13}}, {"id": "gravity", "label": "gravity", "kind": "primitive", "tier": 0, "defines": "the body force per unit mass on every fluid particle, 9.81 m/s² downward near the earth's surface", "prereqs": [], "verifier": "", "lab": "", "play": "", "color": {"background": "#fffde7", "border": "#795548"}, "font": {"size": 13}}, {"id": "velocity_field", "label": "velocity field", "kind": "primitive", "tier": 0, "defines": "the velocity of the fluid at every point and time — the basic unknown of fluid dynamics", "prereqs": [], "verifier": "", "lab": "", "play": "", "color": {"background": "#fffde7", "border": "#795548"}, "font": {"size": 13}}, {"id": "shear_stress", "label": "shear stress", "kind": "primitive", "tier": 0, "defines": "tangential force per unit area, the stress that makes a fluid flow (and that a fluid at rest cannot sustain)", "prereqs": [], "verifier": "", "lab": "", "play": "", "color": {"background": "#fffde7", "border": "#795548"}, "font": {"size": 13}}, {"id": "viscosity", "label": "viscosity", "kind": "concept", "tier": 1, "defines": "a fluid's resistance to shearing: for a Newtonian fluid τ = μ du/dy, with dynamic viscosity μ (Pa·s) and kinematic viscosity ν = μ/ρ; at a wall the fluid does not slip", "prereqs": ["fluid", "shear_stress", "velocity_field"], "verifier": "", "lab": "", "play": "", "color": {"background": "#e8f5e9", "border": "#2e7d32"}, "font": {"size": 13}}, {"id": "surface_tension", "label": "surface tension", "kind": "concept", "tier": 1, "defines": "the pull along a liquid's surface (N/m) that makes drops round, adds a pressure jump across a curved surface (Δp = 2σ/R for a drop) and drives capillary rise", "prereqs": ["fluid", "pressure"], "verifier": "", "lab": "", "play": "", "color": {"background": "#e8f5e9", "border": "#2e7d32"}, "font": {"size": 13}}, {"id": "hydrostatic_pressure", "label": "hydrostatic pressure", "kind": "concept", "tier": 1, "defines": "in a fluid at rest pressure grows with depth, dp/dz = −ρg, so p = p₀ + ρgh in a liquid; gauge vs absolute pressure; manometers read pressure differences as liquid heights", "prereqs": ["pressure", "density", "gravity"], "verifier": "", "lab": "", "play": "", "color": {"background": "#e8f5e9", "border": "#2e7d32"}, "font": {"size": 13}}, {"id": "hydrostatic_force", "label": "hydrostatic force", "kind": "concept", "tier": 2, "defines": "the resultant of pressure on a submerged plane surface, F = p_c A (pressure at the centroid times area), acting at the centre of pressure, below the centroid", "prereqs": ["hydrostatic_pressure"], "verifier": "", "lab": "", "play": "", "color": {"background": "#e8f5e9", "border": "#2e7d32"}, "font": {"size": 13}}, {"id": "buoyancy", "label": "buoyancy", "kind": "concept", "tier": 2, "defines": "Archimedes' principle — a body in a fluid feels an upward force equal to the weight of the fluid it displaces, F_B = ρ g V_displaced", "prereqs": ["hydrostatic_pressure"], "verifier": "", "lab": "", "play": "", "color": {"background": "#e8f5e9", "border": "#2e7d32"}, "font": {"size": 13}}, {"id": "streamlines", "label": "streamlines", "kind": "concept", "tier": 1, "defines": "curves everywhere tangent to the velocity; steady vs unsteady flow; streamlines, pathlines and streaklines coincide only in steady flow", "prereqs": ["velocity_field"], "verifier": "", "lab": "", "play": "", "color": {"background": "#e8f5e9", "border": "#2e7d32"}, "font": {"size": 13}}, {"id": "material_derivative", "label": "material derivative", "kind": "concept", "tier": 1, "defines": "the rate of change following a fluid particle, D/Dt = ∂/∂t + V·∇ — local change plus convective change; the bridge between the Lagrangian and Eulerian descriptions", "prereqs": ["velocity_field"], "verifier": "", "lab": "", "play": "", "color": {"background": "#e8f5e9", "border": "#2e7d32"}, "font": {"size": 13}}, {"id": "flow_rate", "label": "flow rate", "kind": "concept", "tier": 1, "defines": "volume flow rate Q = ∫V·n dA (= V_avg A) and mass flow rate ṁ = ρQ through a surface", "prereqs": ["velocity_field", "density"], "verifier": "", "lab": "", "play": "", "color": {"background": "#e8f5e9", "border": "#2e7d32"}, "font": {"size": 13}}, {"id": "reynolds_transport_theorem", "label": "reynolds transport theorem", "kind": "concept", "tier": 2, "defines": "turns a law for a fixed mass of fluid into one for a control volume: rate of change of B for the system = rate of change inside the CV + net outflow of B through its surface", "prereqs": ["flow_rate", "material_derivative"], "verifier": "", "lab": "", "play": "", "color": {"background": "#e8f5e9", "border": "#2e7d32"}, "font": {"size": 13}}, {"id": "mass_conservation", "label": "mass conservation", "kind": "concept", "tier": 3, "defines": "the continuity equation for a control volume: in steady flow mass in = mass out, Σ ρVA_in = Σ ρVA_out, so for a liquid A₁V₁ = A₂V₂", "prereqs": ["reynolds_transport_theorem"], "verifier": "", "lab": "", "play": "", "color": {"background": "#e8f5e9", "border": "#2e7d32"}, "font": {"size": 13}}, {"id": "momentum_equation", "label": "momentum equation", "kind": "concept", "tier": 3, "defines": "Newton's second law for a control volume: ΣF = d/dt(momentum inside) + Σ ṁV_out − Σ ṁV_in; gives the force of jets on vanes, of flow on pipe bends and the thrust of engines", "prereqs": ["reynolds_transport_theorem", "pressure"], "verifier": "", "lab": "", "play": "", "color": {"background": "#e8f5e9", "border": "#2e7d32"}, "font": {"size": 13}}, {"id": "bernoulli_equation", "label": "bernoulli equation", "kind": "concept", "tier": 2, "defines": "along a streamline in steady, incompressible, frictionless flow, p + ½ρV² + ρgz is constant: static, dynamic and hydrostatic pressure trade off", "prereqs": ["pressure", "density", "gravity", "streamlines"], "verifier": "", "lab": "", "play": "", "color": {"background": "#e8f5e9", "border": "#2e7d32"}, "font": {"size": 13}}, {"id": "flow_measurement", "label": "flow measurement", "kind": "concept", "tier": 4, "defines": "measuring velocity and flow rate from pressure differences: the Pitot-static tube (V = √(2Δp/ρ)), Venturi and orifice meters with a discharge coefficient", "prereqs": ["bernoulli_equation", "mass_conservation"], "verifier": "", "lab": "", "play": "", "color": {"background": "#e8f5e9", "border": "#2e7d32"}, "font": {"size": 13}}, {"id": "energy_equation", "label": "energy equation", "kind": "concept", "tier": 3, "defines": "the first law for a control volume, in head form: p₁/ρg + V₁²/2g + z₁ + h_pump = p₂/ρg + V₂²/2g + z₂ + h_turbine + h_L; the energy and hydraulic grade lines", "prereqs": ["reynolds_transport_theorem", "bernoulli_equation"], "verifier": "", "lab": "", "play": "", "color": {"background": "#e8f5e9", "border": "#2e7d32"}, "font": {"size": 13}}, {"id": "dimensional_analysis", "label": "dimensional analysis", "kind": "concept", "tier": 2, "defines": "the Buckingham Pi theorem — a relation among n variables in k dimensions is a relation among n − k dimensionless groups", "prereqs": ["density", "velocity_field", "viscosity"], "verifier": "", "lab": "", "play": "", "color": {"background": "#e8f5e9", "border": "#2e7d32"}, "font": {"size": 13}}, {"id": "reynolds_number", "label": "reynolds number", "kind": "concept", "tier": 3, "defines": "Re = ρVL/μ = VL/ν, the ratio of inertial to viscous forces; the one number that most decides how a flow behaves", "prereqs": ["dimensional_analysis"], "verifier": "", "lab": "", "play": "", "color": {"background": "#e8f5e9", "border": "#2e7d32"}, "font": {"size": 13}}, {"id": "similitude", "label": "similitude", "kind": "concept", "tier": 4, "defines": "model testing: a scale model predicts the full-size flow when its dimensionless groups (Re, Froude, Mach) match; geometric, kinematic and dynamic similarity", "prereqs": ["dimensional_analysis", "reynolds_number"], "verifier": "", "lab": "", "play": "", "color": {"background": "#e8f5e9", "border": "#2e7d32"}, "font": {"size": 13}}, {"id": "laminar_and_turbulent", "label": "laminar and turbulent", "kind": "concept", "tier": 4, "defines": "laminar flow is smooth and layered; turbulent flow is unsteady, chaotic and well mixed; in a pipe the change happens near Re ≈ 2300", "prereqs": ["reynolds_number", "streamlines"], "verifier": "", "lab": "", "play": "", "color": {"background": "#e8f5e9", "border": "#2e7d32"}, "font": {"size": 13}}, {"id": "laminar_pipe_flow", "label": "laminar pipe flow", "kind": "concept", "tier": 5, "defines": "Hagen–Poiseuille flow: a parabolic velocity profile, Q = πR⁴Δp/(8μL), mean velocity half the centreline value and friction factor f = 64/Re", "prereqs": ["laminar_and_turbulent", "viscosity", "mass_conservation"], "verifier": "", "lab": "", "play": "", "color": {"background": "#e8f5e9", "border": "#2e7d32"}, "font": {"size": 13}}, {"id": "pipe_head_loss", "label": "pipe head loss", "kind": "concept", "tier": 5, "defines": "Darcy–Weisbach h_L = f (L/D) V²/2g with f from the Moody chart (Re and relative roughness), plus minor losses K V²/2g at fittings; used to size piping systems", "prereqs": ["energy_equation", "laminar_and_turbulent"], "verifier": "", "lab": "", "play": "", "color": {"background": "#e8f5e9", "border": "#2e7d32"}, "font": {"size": 13}}, {"id": "pumps_and_turbines", "label": "pumps and turbines", "kind": "concept", "tier": 4, "defines": "turbomachines add or remove head; power = ρgQh, efficiency, pump curves meeting the system curve at the operating point, and the Euler turbomachine equation", "prereqs": ["energy_equation", "momentum_equation"], "verifier": "", "lab": "", "play": "", "color": {"background": "#e8f5e9", "border": "#2e7d32"}, "font": {"size": 13}}, {"id": "open_channel_flow", "label": "open channel flow", "kind": "concept", "tier": 5, "defines": "flow with a free surface: the Froude number Fr = V/√(gy), specific energy, critical depth, the hydraulic jump and Manning's equation for uniform flow", "prereqs": ["energy_equation", "similitude"], "verifier": "", "lab": "", "play": "", "color": {"background": "#e8f5e9", "border": "#2e7d32"}, "font": {"size": 13}}, {"id": "vorticity_and_circulation", "label": "vorticity and circulation", "kind": "concept", "tier": 2, "defines": "vorticity ω = ∇ × V is twice the local spin of fluid particles; circulation Γ = ∮V·ds around a loop equals the vorticity flux through it (Stokes); irrotational flow has ω = 0", "prereqs": ["velocity_field", "streamlines"], "verifier": "", "lab": "", "play": "", "color": {"background": "#e8f5e9", "border": "#2e7d32"}, "font": {"size": 13}}, {"id": "differential_continuity", "label": "differential continuity", "kind": "concept", "tier": 2, "defines": "mass conservation at a point: ∂ρ/∂t + ∇·(ρV) = 0, which for incompressible flow is ∇·V = 0", "prereqs": ["material_derivative", "density"], "verifier": "", "lab": "", "play": "", "color": {"background": "#e8f5e9", "border": "#2e7d32"}, "font": {"size": 13}}, {"id": "euler_equations", "label": "euler equations", "kind": "concept", "tier": 2, "defines": "Newton's law for an inviscid fluid particle, ρ DV/Dt = −∇p + ρg; integrated along a streamline it gives Bernoulli's equation", "prereqs": ["material_derivative", "pressure", "density", "gravity"], "verifier": "", "lab": "", "play": "", "color": {"background": "#e8f5e9", "border": "#2e7d32"}, "font": {"size": 13}}, {"id": "navier_stokes", "label": "navier stokes", "kind": "concept", "tier": 3, "defines": "the full momentum equation of a Newtonian fluid, ρ DV/Dt = −∇p + ρg + μ∇²V (incompressible), together with ∇·V = 0 and the no-slip condition", "prereqs": ["euler_equations", "viscosity", "differential_continuity"], "verifier": "", "lab": "", "play": "", "color": {"background": "#e8f5e9", "border": "#2e7d32"}, "font": {"size": 13}}, {"id": "exact_viscous_flows", "label": "exact viscous flows", "kind": "concept", "tier": 4, "defines": "the few flows the Navier–Stokes equations solve exactly: Couette flow between moving plates (linear profile) and pressure-driven Poiseuille flow between plates and in pipes (parabolic)", "prereqs": ["navier_stokes"], "verifier": "", "lab": "", "play": "", "color": {"background": "#e8f5e9", "border": "#2e7d32"}, "font": {"size": 13}}, {"id": "stream_function", "label": "stream function", "kind": "concept", "tier": 3, "defines": "for 2-D incompressible flow, ψ with u = ∂ψ/∂y, v = −∂ψ/∂x satisfies continuity automatically; lines of constant ψ are streamlines and the difference in ψ is the flow rate between them", "prereqs": ["differential_continuity", "streamlines"], "verifier": "", "lab": "", "play": "", "color": {"background": "#e8f5e9", "border": "#2e7d32"}, "font": {"size": 13}}, {"id": "potential_flow", "label": "potential flow", "kind": "concept", "tier": 4, "defines": "irrotational, incompressible flow: V = ∇φ with ∇²φ = 0 (Laplace), so solutions add; Bernoulli holds between any two points", "prereqs": ["vorticity_and_circulation", "stream_function", "euler_equations"], "verifier": "", "lab": "", "play": "", "color": {"background": "#e8f5e9", "border": "#2e7d32"}, "font": {"size": 13}}, {"id": "superposition_flows", "label": "superposition flows", "kind": "concept", "tier": 5, "defines": "building flows by adding elementary ones — uniform flow, source, sink, vortex, doublet: uniform + doublet is flow past a cylinder, with surface speed 2U∞ sin θ and pressure coefficient 1 − 4 sin²θ", "prereqs": ["potential_flow"], "verifier": "", "lab": "", "play": "", "color": {"background": "#e8f5e9", "border": "#2e7d32"}, "font": {"size": 13}}, {"id": "kutta_joukowski_lift", "label": "kutta joukowski lift", "kind": "concept", "tier": 6, "defines": "lift per unit span L′ = ρ U∞ Γ: lift comes from circulation; with no viscosity there is no drag (d'Alembert's paradox)", "prereqs": ["superposition_flows", "vorticity_and_circulation"], "verifier": "", "lab": "", "play": "", "color": {"background": "#e8f5e9", "border": "#2e7d32"}, "font": {"size": 13}}, {"id": "thin_airfoil_theory", "label": "thin airfoil theory", "kind": "concept", "tier": 7, "defines": "the Kutta condition fixes the circulation so flow leaves the sharp trailing edge smoothly; for a thin symmetric airfoil c_l = 2πα (α in radians)", "prereqs": ["kutta_joukowski_lift"], "verifier": "", "lab": "", "play": "", "color": {"background": "#e8f5e9", "border": "#2e7d32"}, "font": {"size": 13}}, {"id": "boundary_layer", "label": "boundary layer", "kind": "concept", "tier": 5, "defines": "the thin layer near a wall where viscosity matters; laminar flat plate (Blasius) δ ≈ 5x/√Re_x and skin friction c_f = 0.664/√Re_x, displacement and momentum thickness, transition near Re_x ≈ 5 × 10⁵", "prereqs": ["viscosity", "reynolds_number", "laminar_and_turbulent"], "verifier": "", "lab": "", "play": "", "color": {"background": "#e8f5e9", "border": "#2e7d32"}, "font": {"size": 13}}, {"id": "flow_separation", "label": "flow separation", "kind": "concept", "tier": 6, "defines": "an adverse pressure gradient (pressure rising downstream) slows the boundary layer until it reverses and leaves the surface, leaving a low-pressure wake; turbulent layers resist it longer", "prereqs": ["boundary_layer", "bernoulli_equation"], "verifier": "", "lab": "", "play": "", "color": {"background": "#e8f5e9", "border": "#2e7d32"}, "font": {"size": 13}}, {"id": "drag_and_lift", "label": "drag and lift", "kind": "concept", "tier": 7, "defines": "fluid forces on bodies, F_D = ½ρV²A C_D and F_L = ½ρV²A C_L; friction vs pressure (form) drag, the drag crisis of spheres and cylinders, streamlining", "prereqs": ["flow_separation", "similitude"], "verifier": "", "lab": "", "play": "", "color": {"background": "#e8f5e9", "border": "#2e7d32"}, "font": {"size": 13}}, {"id": "turbulent_flow", "label": "turbulent flow", "kind": "concept", "tier": 5, "defines": "Reynolds decomposition u = ū + u′; averaging Navier–Stokes leaves Reynolds stresses −ρ⟨u′v′⟩ that must be modelled (eddy viscosity); fuller velocity profiles, e.g. the 1/7-power law", "prereqs": ["laminar_and_turbulent", "navier_stokes"], "verifier": "", "lab": "", "play": "", "color": {"background": "#e8f5e9", "border": "#2e7d32"}, "font": {"size": 13}}, {"id": "speed_of_sound", "label": "speed of sound", "kind": "concept", "tier": 1, "defines": "small pressure waves travel at c = √(kRT) in an ideal gas (343 m/s in air at 20 °C); the Mach number M = V/c sorts flows into incompressible (M < 0.3), subsonic, transonic, supersonic and hypersonic", "prereqs": ["pressure", "density"], "verifier": "", "lab": "", "play": "", "color": {"background": "#e8f5e9", "border": "#2e7d32"}, "font": {"size": 13}}, {"id": "isentropic_flow", "label": "isentropic flow", "kind": "concept", "tier": 4, "defines": "adiabatic, frictionless compressible flow: T₀/T = 1 + (k−1)/2 M², with matching pressure and density ratios; in a duct, subsonic flow speeds up where the area shrinks and supersonic flow where it grows", "prereqs": ["speed_of_sound", "energy_equation", "mass_conservation"], "verifier": "", "lab": "", "play": "", "color": {"background": "#e8f5e9", "border": "#2e7d32"}, "font": {"size": 13}}, {"id": "normal_shock", "label": "normal shock", "kind": "concept", "tier": 5, "defines": "a thin, irreversible jump from supersonic to subsonic flow; pressure, temperature and density rise, the stagnation pressure falls and the stagnation temperature stays the same", "prereqs": ["isentropic_flow", "momentum_equation"], "verifier": "", "lab": "", "play": "", "color": {"background": "#e8f5e9", "border": "#2e7d32"}, "font": {"size": 13}}, {"id": "nozzle_flow", "label": "nozzle flow", "kind": "concept", "tier": 6, "defines": "converging and converging–diverging nozzles: the flow chokes at M = 1 in the throat, a C-D nozzle reaches supersonic speed, and the back pressure decides where any shock sits; rocket and jet nozzles", "prereqs": ["isentropic_flow", "normal_shock"], "verifier": "", "lab": "", "play": "", "color": {"background": "#e8f5e9", "border": "#2e7d32"}, "font": {"size": 13}}, {"id": "piping_and_water_supply", "label": "piping and water supply", "kind": "application", "tier": 0, "defines": "sizing pipes and pumps so a city, building or plant gets the flow it needs at the pressure it needs", "prereqs": ["pipe_head_loss", "pumps_and_turbines", "flow_measurement"], "verifier": "", "lab": "", "play": "", "color": {"background": "#fce4ec", "border": "#c62828"}, "font": {"size": 13}}, {"id": "aircraft_aerodynamics", "label": "aircraft aerodynamics", "kind": "application", "tier": 0, "defines": "lift from circulation and drag from boundary layers and separation set how an aircraft flies", "prereqs": ["thin_airfoil_theory", "drag_and_lift", "boundary_layer"], "verifier": "", "lab": "", "play": "", "color": {"background": "#fce4ec", "border": "#c62828"}, "font": {"size": 13}}, {"id": "ships_and_dams", "label": "ships and dams", "kind": "application", "tier": 0, "defines": "floating hulls, dam gates and spillways are designed from hydrostatics and free-surface flow", "prereqs": ["buoyancy", "hydrostatic_force", "open_channel_flow"], "verifier": "", "lab": "", "play": "", "color": {"background": "#fce4ec", "border": "#c62828"}, "font": {"size": 13}}, {"id": "jet_and_rocket_propulsion", "label": "jet and rocket propulsion", "kind": "application", "tier": 0, "defines": "thrust comes from the momentum change of gas accelerated to high speed through a nozzle", "prereqs": ["nozzle_flow", "momentum_equation"], "verifier": "", "lab": "", "play": "", "color": {"background": "#fce4ec", "border": "#c62828"}, "font": {"size": 13}}, {"id": "wind_tunnel_testing", "label": "wind tunnel testing", "kind": "application", "tier": 0, "defines": "small models in wind tunnels and water channels predict full-size behaviour when the dimensionless groups match", "prereqs": ["similitude", "flow_measurement"], "verifier": "", "lab": "", "play": "", "color": {"background": "#fce4ec", "border": "#c62828"}, "font": {"size": 13}}, {"id": "cfd_simulation", "label": "cfd simulation", "kind": "application", "tier": 0, "defines": "CFD codes solve the Navier–Stokes equations numerically, with turbulence models for the Reynolds stresses", "prereqs": ["navier_stokes", "turbulent_flow"], "verifier": "", "lab": "", "play": "", "color": {"background": "#fce4ec", "border": "#c62828"}, "font": {"size": 13}}], "edges": [{"from": "fluid", "to": "viscosity"}, {"from": "fluid", "to": "surface_tension"}, {"from": "density", "to": "hydrostatic_pressure"}, {"from": "density", "to": "flow_rate"}, {"from": "density", "to": "bernoulli_equation"}, {"from": "density", "to": "dimensional_analysis"}, {"from": "density", "to": "differential_continuity"}, {"from": "density", "to": "euler_equations"}, {"from": "density", "to": "speed_of_sound"}, {"from": "pressure", "to": "surface_tension"}, {"from": "pressure", "to": "hydrostatic_pressure"}, {"from": "pressure", "to": "momentum_equation"}, {"from": "pressure", "to": "bernoulli_equation"}, {"from": "pressure", "to": "euler_equations"}, {"from": "pressure", "to": "speed_of_sound"}, {"from": "gravity", "to": "hydrostatic_pressure"}, {"from": "gravity", "to": "bernoulli_equation"}, {"from": "gravity", "to": "euler_equations"}, {"from": "velocity_field", "to": "viscosity"}, {"from": "velocity_field", "to": "streamlines"}, {"from": "velocity_field", "to": "material_derivative"}, {"from": "velocity_field", "to": "flow_rate"}, {"from": "velocity_field", "to": "dimensional_analysis"}, {"from": "velocity_field", "to": "vorticity_and_circulation"}, {"from": "shear_stress", "to": "viscosity"}, {"from": "viscosity", "to": "dimensional_analysis"}, {"from": "viscosity", "to": "laminar_pipe_flow"}, {"from": "viscosity", "to": "navier_stokes"}, {"from": "viscosity", "to": "boundary_layer"}, {"from": "hydrostatic_pressure", "to": "hydrostatic_force"}, {"from": "hydrostatic_pressure", "to": "buoyancy"}, {"from": "hydrostatic_force", "to": "ships_and_dams"}, {"from": "buoyancy", "to": "ships_and_dams"}, {"from": "streamlines", "to": "bernoulli_equation"}, {"from": "streamlines", "to": "laminar_and_turbulent"}, {"from": "streamlines", "to": "vorticity_and_circulation"}, {"from": "streamlines", "to": "stream_function"}, {"from": "material_derivative", "to": "reynolds_transport_theorem"}, {"from": "material_derivative", "to": "differential_continuity"}, {"from": "material_derivative", "to": "euler_equations"}, {"from": "flow_rate", "to": "reynolds_transport_theorem"}, {"from": "reynolds_transport_theorem", "to": "mass_conservation"}, {"from": "reynolds_transport_theorem", "to": "momentum_equation"}, {"from": "reynolds_transport_theorem", "to": "energy_equation"}, {"from": "mass_conservation", "to": "flow_measurement"}, {"from": "mass_conservation", "to": "laminar_pipe_flow"}, {"from": "mass_conservation", "to": "isentropic_flow"}, {"from": "momentum_equation", "to": "pumps_and_turbines"}, {"from": "momentum_equation", "to": "normal_shock"}, {"from": "momentum_equation", "to": "jet_and_rocket_propulsion"}, {"from": "bernoulli_equation", "to": "flow_measurement"}, {"from": "bernoulli_equation", "to": "energy_equation"}, {"from": "bernoulli_equation", "to": "flow_separation"}, {"from": "flow_measurement", "to": "piping_and_water_supply"}, {"from": "flow_measurement", "to": "wind_tunnel_testing"}, {"from": "energy_equation", "to": "pipe_head_loss"}, {"from": "energy_equation", "to": "pumps_and_turbines"}, {"from": "energy_equation", "to": "open_channel_flow"}, {"from": "energy_equation", "to": "isentropic_flow"}, {"from": "dimensional_analysis", "to": "reynolds_number"}, {"from": "dimensional_analysis", "to": "similitude"}, {"from": "reynolds_number", "to": "similitude"}, {"from": "reynolds_number", "to": "laminar_and_turbulent"}, {"from": "reynolds_number", "to": "boundary_layer"}, {"from": "similitude", "to": "open_channel_flow"}, {"from": "similitude", "to": "drag_and_lift"}, {"from": "similitude", "to": "wind_tunnel_testing"}, {"from": "laminar_and_turbulent", "to": "laminar_pipe_flow"}, {"from": "laminar_and_turbulent", "to": "pipe_head_loss"}, {"from": "laminar_and_turbulent", "to": "boundary_layer"}, {"from": "laminar_and_turbulent", "to": "turbulent_flow"}, {"from": "pipe_head_loss", "to": "piping_and_water_supply"}, {"from": "pumps_and_turbines", "to": "piping_and_water_supply"}, {"from": "open_channel_flow", "to": "ships_and_dams"}, {"from": "vorticity_and_circulation", "to": "potential_flow"}, {"from": "vorticity_and_circulation", "to": "kutta_joukowski_lift"}, {"from": "differential_continuity", "to": "navier_stokes"}, {"from": "differential_continuity", "to": "stream_function"}, {"from": "euler_equations", "to": "navier_stokes"}, {"from": "euler_equations", "to": "potential_flow"}, {"from": "navier_stokes", "to": "exact_viscous_flows"}, {"from": "navier_stokes", "to": "turbulent_flow"}, {"from": "navier_stokes", "to": "cfd_simulation"}, {"from": "stream_function", "to": "potential_flow"}, {"from": "potential_flow", "to": "superposition_flows"}, {"from": "superposition_flows", "to": "kutta_joukowski_lift"}, {"from": "kutta_joukowski_lift", "to": "thin_airfoil_theory"}, {"from": "thin_airfoil_theory", "to": "aircraft_aerodynamics"}, {"from": "boundary_layer", "to": "flow_separation"}, {"from": "boundary_layer", "to": "aircraft_aerodynamics"}, {"from": "flow_separation", "to": "drag_and_lift"}, {"from": "drag_and_lift", "to": "aircraft_aerodynamics"}, {"from": "turbulent_flow", "to": "cfd_simulation"}, {"from": "speed_of_sound", "to": "isentropic_flow"}, {"from": "isentropic_flow", "to": "normal_shock"}, {"from": "isentropic_flow", "to": "nozzle_flow"}, {"from": "normal_shock", "to": "nozzle_flow"}, {"from": "nozzle_flow", "to": "jet_and_rocket_propulsion"}]};
+const DOMAIN_KEY = "graph";
+
+// ── index ──────────────────────────────────────────────────────────────────
+const nodeIndex = {};
+RAW.nodes.forEach(n => nodeIndex[n.id] = n);
+
+const prereqOf  = {};  // id → ids that are direct prerequisites OF id
+const dependsOn = {};  // id → ids that id feeds into
+RAW.nodes.forEach(n => { prereqOf[n.id] = []; dependsOn[n.id] = []; });
+RAW.edges.forEach(e => {
+  prereqOf[e.to].push(e.from);
+  dependsOn[e.from].push(e.to);
+});
+
+// ── BFS longest-path levels (fixes application nodes at wrong tier) ─────────
+const bfsLevels = (() => {
+  const levels = {};
+  const successors = {};
+  RAW.nodes.forEach(n => { levels[n.id] = -1; successors[n.id] = []; });
+  RAW.edges.forEach(e => successors[e.from].push(e.to));
+  const sources = RAW.nodes.filter(n => !RAW.edges.some(e => e.to === n.id));
+  const queue = sources.map(n => n.id);
+  queue.forEach(n => levels[n] = 0);
+  let i = 0;
+  while (i < queue.length) {
+    const cur = queue[i++];
+    for (const succ of successors[cur]) {
+      const nl = levels[cur] + 1;
+      if (levels[succ] < nl) { levels[succ] = nl; queue.push(succ); }
+    }
+  }
+  return levels;
+})();
+
+// ── graph algorithms ────────────────────────────────────────────────────────
+function getAncestors(targetId) {
+  const visited = new Set();
+  const queue = [targetId];
+  while (queue.length) {
+    const cur = queue.shift();
+    for (const p of prereqOf[cur])
+      if (!visited.has(p)) { visited.add(p); queue.push(p); }
+  }
+  return visited;
+}
+
+function topoSort(nodeSet) {
+  const inDeg = {};
+  nodeSet.forEach(n => inDeg[n] = 0);
+  nodeSet.forEach(n => { for (const p of prereqOf[n]) if (nodeSet.has(p)) inDeg[n]++; });
+  const reach = {};
+  nodeSet.forEach(n => {
+    let r = 0;
+    nodeSet.forEach(m => { if (m !== n && getAncestors(m).has(n)) r++; });
+    reach[n] = r;
+  });
+  const heap = [];
+  nodeSet.forEach(n => { if (inDeg[n] === 0) heap.push(n); });
+  heap.sort((a, b) => (reach[b] - reach[a]) || a.localeCompare(b));
+  const result = [];
+  while (heap.length) {
+    const node = heap.shift();
+    result.push(node);
+    for (const succ of dependsOn[node]) {
+      if (!nodeSet.has(succ)) continue;
+      if (--inDeg[succ] === 0) {
+        heap.push(succ);
+        heap.sort((a, b) => (reach[b] - reach[a]) || a.localeCompare(b));
+      }
+    }
+  }
+  return result;
+}
+
+// ── vis.js network ──────────────────────────────────────────────────────────
+const container = document.getElementById('graph-container');
+const visNodes = new vis.DataSet(RAW.nodes.map(n => ({
+  id: n.id,
+  label: n.label.replace(/ /g, '\n'),
+  level: bfsLevels[n.id] !== undefined ? bfsLevels[n.id] : n.tier,
+  color: n.color,
+  font: n.font,
+  shape: n.kind === 'concept' ? 'ellipse' : 'box',
+})));
+const visEdges = new vis.DataSet(RAW.edges.map((e, i) => ({
+  id: i, from: e.from, to: e.to,
+  arrows: 'to', color: {color: '#c8ccd4'}, width: 1,
+})));
+const network = new vis.Network(container, {nodes: visNodes, edges: visEdges}, {
+  layout: { hierarchical: {
+    enabled: true, direction: 'UD',
+    sortMethod: 'directed', levelSeparation: 85, nodeSpacing: 130,
+  } },
+  physics: { enabled: false },
+  interaction: { hover: true, tooltipDelay: 150 },
+  edges: { smooth: { type: 'cubicBezier', forceDirection: 'vertical' } },
+});
+
+// Compact layout: group by tier, sort alphabetically, left-align all nodes.
+network.once('afterDrawing', function() {
+  const pos = network.getPositions();
+  const spacing = 140;
+
+  // Group nodes by their BFS tier
+  const byTier = {};
+  RAW.nodes.forEach(n => {
+    const tier = bfsLevels[n.id] ?? n.tier ?? 0;
+    if (!byTier[tier]) byTier[tier] = [];
+    byTier[tier].push(n.id);
+  });
+
+  // Sort each tier alphabetically, assign X starting from 0
+  const tiers = Object.keys(byTier).map(Number).sort((a, b) => a - b);
+  const tierSep = 85;
+  tiers.forEach((tier, ti) => {
+    const ids = byTier[tier].sort();
+    const y = ti * tierSep;
+    ids.forEach((id, i) => {
+      network.moveNode(id, i * spacing, y);
+    });
+  });
+
+  network.fit({ animation: false });
+});
+
+function reCenterGraph() {
+  network.fit({ animation: true });
+}
+
+const C_PATH   = {background: '#fff9c4', border: '#f9a825'};
+const C_TARGET = {background: '#ffe082', border: '#e65100'};
+
+function resetColors() {
+  visNodes.update(RAW.nodes.map(n => ({id: n.id, color: n.color})));
+  visEdges.update(RAW.edges.map((e, i) => ({id: i, color: {color: '#c8ccd4'}, width: 1})));
+}
+
+// ── explanation panel ───────────────────────────────────────────────────────
+function renderExplanation(node) {
+  const kclass = node.kind;
+  const prereqChips = (node.prereqs || []).map(p =>
+    `<span class="prereq-chip" onclick="selectNode('${p}')">${p.replace(/_/g,' ')}</span>`
+  ).join('');
+  const metaItems = [
+    node.verifier ? `<span class="meta-item"><b>Verifier:</b> ${node.verifier}</span>` : '',
+    node.lab      ? `<span class="meta-item"><b>Lab:</b> ${node.lab}</span>` : '',
+  ].filter(Boolean).join('');
+  const playHtml = node.play
+    ? `<div class="section-label">Try it</div><div class="play-hint">${node.play}</div>`
+    : '';
+
+  const panel = document.getElementById('explain-panel');
+  panel.innerHTML = `
+    <div class="node-title">
+      <h2>${node.label}</h2>
+      <span class="badge ${kclass}">${kclass}</span>
+      <span class="tier-tag">BFS level ${bfsLevels[node.id] ?? node.tier}</span>
+    </div>
+    ${node.defines ? `<div class="defines">${node.defines}</div>` : ''}
+    ${prereqChips ? `<div class="section-label">Prerequisites</div><div class="prereq-list">${prereqChips}</div>` : ''}
+    ${metaItems ? `<div class="meta-row">${metaItems}</div>` : ''}
+    ${playHtml}
+  `;
+
+  // ── concept HTML detail ──
+  const conceptsBase = window.__cb_CONCEPTS_BASE;
+  const conceptUrls = window.__cb_CONCEPT_URLS || {};
+  const mappedUrl = conceptUrls[node.id];
+  if (mappedUrl || conceptsBase) {
+    const conceptUrl = mappedUrl || (conceptsBase + 'concept_' + encodeURIComponent(node.id) + '.html');
+    const detail = document.createElement('div');
+    detail.id = 'concept-detail';
+    detail.innerHTML = '<div class="section-label">Concept Detail</div><div class="concept-loading" style="color:#aaa;font-size:12px;padding:6px 0">Loading…</div>';
+    panel.appendChild(detail);
+    fetch(conceptUrl)
+      .then(r => {
+        if (!r.ok) throw new Error('not found');
+        return r.text();
+      })
+      .then(html => {
+        const slot = detail.querySelector('.concept-loading');
+        if (!slot) return;
+        // Vite dev server returns the SPA index.html (200) for missing static files.
+        // Verify we got a real concept page by checking for a known marker.
+        if (html.includes('spl-credit') || html.includes('Powered by')) {
+          const iframe = document.createElement('iframe');
+          iframe.id = 'concept-iframe';
+          iframe.src = conceptUrl;
+          slot.replaceWith(iframe);
+        } else {
+          slot.className = 'concept-not-found';
+          slot.textContent = 'Content not found — generate it first.';
+        }
+      })
+      .catch(() => {
+        const slot = detail.querySelector('.concept-loading');
+        if (slot) { slot.className = 'concept-not-found'; slot.textContent = 'Content not found — generate it first.'; }
+      });
+  }
+}
+
+// ── learning path sidebar ───────────────────────────────────────────────────
+function renderPathSidebar(orderedPath, targetId) {
+  const stepsEl = document.getElementById('path-steps');
+  const countEl = document.getElementById('path-count');
+  countEl.textContent = orderedPath.length
+    ? `${orderedPath.length} step${orderedPath.length !== 1 ? 's' : ''} to learn first`
+    : 'Root concept — no prerequisites';
+
+  const target = nodeIndex[targetId];
+  const kc = k => `${k.charAt(0).toUpperCase() + k.slice(1)}`;
+
+  stepsEl.innerHTML = orderedPath.map((n, i) => {
+    const nd = nodeIndex[n];
+    return `<div class="step-item" onclick="selectNode('${n}')">
+      <span class="step-num">${i + 1}.</span>
+      <div>
+        <div class="step-label">${nd.label}
+          <span class="step-kind ${nd.kind}-k">${nd.kind}</span>
+        </div>
+        ${nd.defines ? `<div class="step-def">${nd.defines}</div>` : ''}
+      </div>
+    </div>`;
+  }).join('') + `<div class="step-item target">
+    <span class="step-num">▶</span>
+    <div>
+      <div class="step-label">${target.label}
+        <span class="step-kind ${target.kind}-k">${target.kind}</span>
+      </div>
+      ${target.defines ? `<div class="step-def">${target.defines}</div>` : ''}
+    </div>
+  </div>`;
+}
+
+// ── notes (localStorage) ────────────────────────────────────────────────────
+let currentNodeId = null;
+
+function noteKey(nodeId) { return `concept_notes_${DOMAIN_KEY}_${nodeId}`; }
+
+function loadNote(nodeId) {
+  const parsed = _parseNote(localStorage.getItem(noteKey(nodeId)));
+  return parsed ? parsed.text : '';
+}
+
+function saveNote(nodeId, text) {
+  if (text.trim()) {
+    const data = JSON.stringify({ text, ts: new Date().toISOString() });
+    localStorage.setItem(noteKey(nodeId), data);
+  } else {
+    localStorage.removeItem(noteKey(nodeId));
+  }
+  renderNotesList();
+}
+
+function _parseNote(raw) {
+  if (!raw) return null;
+  try { const d = JSON.parse(raw); return { text: d.text || '', ts: d.ts || '' }; }
+  catch (_) { return { text: raw, ts: '' }; }
+}
+
+function _fmtTs(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const yy = d.getFullYear();
+  const mm = String(d.getMonth()+1).padStart(2,'0');
+  const dd = String(d.getDate()).padStart(2,'0');
+  const hh = String(d.getHours()).padStart(2,'0');
+  const mi = String(d.getMinutes()).padStart(2,'0');
+  return `${yy}-${mm}-${dd} ${hh}:${mi}`;
+}
+
+function renderNotesList() {
+  const container = document.getElementById('notes-with-entries');
+  const entries = RAW.nodes
+    .filter(n => localStorage.getItem(noteKey(n.id)))
+    .map(n => {
+      const parsed = _parseNote(localStorage.getItem(noteKey(n.id)));
+      return {id: n.id, label: n.label, preview: (parsed?.text || '').slice(0, 60), ts: parsed?.ts || ''};
+    });
+  if (!entries.length) { container.innerHTML = ''; return; }
+  container.innerHTML = entries.map(e =>
+    `<div class="note-entry" onclick="selectNode('${e.id}')">
+      <div class="note-node">${e.label}<span class="note-ts">${_fmtTs(e.ts)}</span></div>
+      <div class="note-preview">${e.preview}</div>
+    </div>`
+  ).join('');
+}
+
+function switchNotes(nodeId) {
+  if (currentNodeId !== null) {
+    saveNote(currentNodeId, document.getElementById('notes-textarea').value);
+  }
+  currentNodeId = nodeId;
+  document.getElementById('notes-textarea').value = loadNote(nodeId);
+  document.getElementById('notes-node-label').textContent =
+    nodeIndex[nodeId]?.label || nodeId;
+}
+
+function clearNote() {
+  if (!currentNodeId) return;
+  document.getElementById('notes-textarea').value = '';
+  saveNote(currentNodeId, '');
+  const btn = document.getElementById('nb-clear-btn');
+  if (btn) { btn.textContent = 'Cleared!'; setTimeout(() => { btn.textContent = 'Clear'; }, 1000); }
+}
+
+function exportNotes() {
+  const notes = {};
+  RAW.nodes.forEach(n => {
+    const v = localStorage.getItem(noteKey(n.id));
+    if (v) notes[n.id] = v;
+  });
+  const blob = new Blob([JSON.stringify(notes, null, 2)], {type: 'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${DOMAIN_KEY}_notes.json`;
+  a.click();
+}
+
+document.getElementById('notes-textarea').addEventListener('input', () => {
+  if (currentNodeId) saveNote(currentNodeId, document.getElementById('notes-textarea').value);
+});
+
+// ── unified node select ─────────────────────────────────────────────────────
+function selectNode(nodeId) {
+  if (!nodeIndex[nodeId]) return;
+  network.selectNodes([nodeId]);
+  handleSelect(nodeId);
+}
+
+function handleSelect(targetId) {
+  const node = nodeIndex[targetId];
+
+  renderExplanation(node);
+  switchNotes(targetId);
+
+  const ancestors = getAncestors(targetId);
+  const pathSet = new Set([...ancestors]);
+  const orderedPath = topoSort(pathSet);
+
+  renderPathSidebar(orderedPath, targetId);
+
+  resetColors();
+  visNodes.update(orderedPath.map(n => ({id: n, color: C_PATH})));
+  visNodes.update([{id: targetId, color: C_TARGET}]);
+  visEdges.update(RAW.edges.map((e, i) => {
+    const inPath = pathSet.has(e.from) && (pathSet.has(e.to) || e.to === targetId);
+    return {id: i, color: {color: inPath ? '#f9a825' : '#c8ccd4'}, width: inPath ? 2 : 1};
+  }));
+}
+
+network.on('click', params => {
+  if (params.nodes.length) handleSelect(params.nodes[0]);
+});
+
+// initialise notes list on load
+renderNotesList();
+
+// When viewed directly (not in an iframe), inject a back link next to the
+// "Learning Path" heading so it doesn't look like a title-bar element.
+if (window.parent === window) {
+  var h1 = document.querySelector('#path-header h1');
+  if (h1) {
+    var backLink = document.createElement('a');
+    backLink.href = '../../';
+    backLink.textContent = '← App';
+    backLink.style.cssText = [
+      'font-size:10px','color:#2563eb','font-family:system-ui,sans-serif',
+      'text-decoration:none','font-weight:400','letter-spacing:normal',
+      'text-transform:none','white-space:nowrap','flex-shrink:0'
+    ].join(';');
+    var row = document.createElement('div');
+    row.style.cssText = 'display:flex;align-items:baseline;gap:8px;';
+    h1.parentNode.insertBefore(row, h1);
+    row.appendChild(h1);
+    row.appendChild(backLink);
+  }
+}
+</script>
+</body>
+</html>

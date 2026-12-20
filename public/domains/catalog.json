@@ -10313,5 +10313,23 @@
     "has_navigator": true,
     "has_book": false,
     "default_level": "core"
+  },
+  {
+    "id": "fluid_dynamics",
+    "name": "Fluid Dynamics",
+    "description": "A first undergraduate course in fluid mechanics, following the scope of Virginia Tech's ME 3404/3414, AOE 3014, ESM 3024/3234/3334 and CEE 3304: fluid statics, control-volume conservation laws, Bernoulli, dimensional analysis, pipe and open-channel flow, the Navier–Stokes equations, potential flow and lift, boundary layers and drag, turbulence, and an introduction to compressible flow.",
+    "capstone": null,
+    "nodes": 52,
+    "edges": 98,
+    "primitives": 6,
+    "concepts": 40,
+    "applications": 6,
+    "tags": [
+      "engineering",
+      "physics"
+    ],
+    "has_navigator": true,
+    "has_book": false,
+    "default_level": "college"
   }
 ]

@@ -20,6 +20,7 @@ declare -A LEVEL_MAP=(
   [cs_algorithms]=college
   [cs_data_structures]=college
   [english_morphology]=intro
+  [fluid_dynamics]=college
   [geometry]=core
   [lean_proving]=research
   [linalg]=college
