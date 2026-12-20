@@ -10296,5 +10296,22 @@
     "has_navigator": true,
     "has_book": false,
     "default_level": "core"
+  },
+  {
+    "id": "chess",
+    "name": "Chess",
+    "description": "From how each piece moves to checkmate, the special moves, the first tactics (forks, pins, skewers) and basic endgames.",
+    "capstone": null,
+    "nodes": 34,
+    "edges": 78,
+    "primitives": 4,
+    "concepts": 25,
+    "applications": 5,
+    "tags": [
+      "games"
+    ],
+    "has_navigator": true,
+    "has_book": false,
+    "default_level": "core"
   }
 ]

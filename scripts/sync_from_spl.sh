@@ -13,6 +13,7 @@ declare -A LEVEL_MAP=(
   [biology]=college
   [calculus]=college
   [chemistry_elements]=core
+  [chess]=core
   [chinese_characters]=intro
   [college_physics_ch01]=core
   [college_physics_ch02]=core
